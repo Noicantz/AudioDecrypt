@@ -234,13 +234,14 @@
                 <DropShadowEffect ShadowDepth="2" BlurRadius="12" Opacity="0.15" Direction="270"/>
             </Border.Effect>
             
-            <Grid Margin="25">
+            <Grid x:Name="ContentGrid" Margin="25">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
@@ -436,6 +437,17 @@
                         </Style>
                     </DataGrid.Resources>
                     <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="操作" Width="80">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="▶" Width="30" Height="30" 
+                                            Background="{StaticResource PrimaryColor}" 
+                                            Foreground="White" BorderThickness="0"
+                                            Click="btnPlayItem_Click"
+                                            IsEnabled="{Binding CanPlay}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="文件名" Binding="{Binding FileName}" Width="*"/>
                         <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="100">
                             <DataGridTextColumn.ElementStyle>
@@ -467,27 +479,90 @@
                 </DataGrid>
                 
                 <!-- 状态栏 -->
-                <Grid Grid.Row="5" Margin="0,0,0,5">
+                <!-- 音乐播放器区域 -->
+        <Grid Grid.Row="5" Margin="0,0,0,10" Background="{StaticResource PrimaryColor}" CornerRadius="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            
+            <!-- 播放控制区 -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="15,10">
+                <Button x:Name="btnPrevious" Content="⏮" Width="40" Height="40" 
+                        Background="Transparent" Foreground="White" FontSize="18"
+                        BorderThickness="0" Click="btnPrevious_Click"/>
+                <Button x:Name="btnPlayPause" Content="▶" Width="50" Height="50" 
+                        Background="White" Foreground="{StaticResource PrimaryColor}" 
+                        FontSize="20" BorderThickness="0" Click="btnPlayPause_Click"
+                        Margin="10,0" CornerRadius="25"/>
+                <Button x:Name="btnNext" Content="⏭" Width="40" Height="40" 
+                        Background="Transparent" Foreground="White" FontSize="18"
+                        BorderThickness="0" Click="btnNext_Click"/>
+            </StackPanel>
+            
+            <!-- 进度条区域 -->
+            <Grid Grid.Column="1" Margin="0,10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                
+                <!-- 歌曲信息 -->
+                <TextBlock x:Name="txtCurrentSong" Grid.Row="0" Text="当前未播放任何歌曲" 
+                           Foreground="White" FontSize="14" VerticalAlignment="Center"/>
+                
+                <!-- 进度条 -->
+                <Grid Grid.Row="1" Margin="0,5">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     
-                    <!-- 状态文本 -->
-                    <TextBlock x:Name="txtStatus" Grid.Column="0" VerticalAlignment="Center" Foreground="{StaticResource SecondaryTextColor}"/>
-                    
-                    <!-- 清空列表按钮 - 改为更统一的按钮样式 -->
-                    <Button x:Name="btnClearList" Grid.Column="1" Content="清空列表" 
-                          Click="btnClearList_Click" 
-                          Style="{StaticResource FlatButton}"
-                          Background="{StaticResource ErrorColor}"
-                          Height="30"
-                          Padding="12,2"
-                          FontSize="12"/>
+                    <TextBlock x:Name="txtCurrentTime" Grid.Column="0" Text="0:00" 
+                               Foreground="White" FontSize="12" VerticalAlignment="Center"/>
+                    <Slider x:Name="sliderProgress" Grid.Column="1" Height="10" Margin="10,0"
+                            Minimum="0" Maximum="100" Value="0"
+                            Thumb.DragStarted="sliderProgress_DragStarted"
+                            Thumb.DragCompleted="sliderProgress_DragCompleted"
+                            IsMoveToPointEnabled="True"/>
+                    <TextBlock x:Name="txtTotalTime" Grid.Column="2" Text="0:00" 
+                               Foreground="White" FontSize="12" VerticalAlignment="Center"/>
                 </Grid>
+            </Grid>
+            
+            <!-- 音量控制区 -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,10,15,10">
+                <TextBlock Text="🔊" Foreground="White" FontSize="18" VerticalAlignment="Center"/>
+                <Slider x:Name="sliderVolume" Width="100" Height="10" 
+                        Minimum="0" Maximum="100" Value="50" Margin="5,0"
+                        ValueChanged="sliderVolume_ValueChanged"/>
+            </StackPanel>
+        </Grid>
 
-                <!-- 拖放提示遮罩 -->
-                <Grid x:Name="dropOverlay" Visibility="Collapsed" Grid.Row="0" Grid.RowSpan="6"
+        <!-- 状态条 -->
+        <Grid Grid.Row="6" Margin="0,0,0,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            
+            <!-- 状态文本 -->
+            <TextBlock x:Name="txtStatus" Grid.Column="0" VerticalAlignment="Center" Foreground="{StaticResource SecondaryTextColor}"/>
+            
+            <!-- 清空列表按钮 - 改为更统一的按钮样式 -->
+            <Button x:Name="btnClearList" Grid.Column="1" Content="清空列表" 
+                  Click="btnClearList_Click" 
+                  Style="{StaticResource FlatButton}"
+                  Background="{StaticResource ErrorColor}"
+                  Height="30"
+                  Padding="12,2"
+                  FontSize="12"/>
+        </Grid>
+
+        <!-- 拖放提示遮罩 -->
+                <Grid x:Name="dropOverlay" Visibility="Collapsed" Grid.Row="0" Grid.RowSpan="7"
                       Background="#80000000" Panel.ZIndex="1000">
                     <Border Background="#F0F7FF" Width="400" Height="200" CornerRadius="10"
                            BorderBrush="{StaticResource PrimaryColor}" BorderThickness="2">
@@ -513,7 +588,7 @@
                 </Grid>
 
                 <!-- 关于窗口遮罩 -->
-                <Grid x:Name="aboutOverlay" Visibility="Collapsed" Grid.Row="0" Grid.RowSpan="6"
+                <Grid x:Name="aboutOverlay" Visibility="Collapsed" Grid.Row="0" Grid.RowSpan="7"
                       Background="#80000000" Panel.ZIndex="1001">
                     <Border Background="White" Width="500" Height="360" CornerRadius="10"
                            BorderBrush="{StaticResource PrimaryColor}" BorderThickness="1">

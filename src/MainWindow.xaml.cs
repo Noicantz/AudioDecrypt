@@ -30,6 +30,14 @@ namespace AudioDecrypt
         private DispatcherTimer _animationTimer;
         // 上次解密时间
         private DateTime _lastDecryptTime;
+        
+        // 播放器相关
+        private System.Windows.Controls.MediaElement _mediaElement;
+        private DispatcherTimer _playbackTimer;
+        private bool _isPlaying = false;
+        private bool _isDraggingSlider = false;
+        private int _currentTrackIndex = -1;
+        private List<DecryptFileInfo> _playableFiles = new List<DecryptFileInfo>();
 
         public MainWindow()
         {
@@ -47,10 +55,37 @@ namespace AudioDecrypt
             _animationTimer.Interval = TimeSpan.FromMilliseconds(100);
             _animationTimer.Tick += AnimationTimer_Tick;
             
+            // 初始化媒体播放器
+            InitializeMediaPlayer();
+            
             // 初始化状态文本
             txtStatus.Text = "准备就绪";
             
             UpdateUI();
+        }
+
+        /// <summary>
+        /// 初始化媒体播放器
+        /// </summary>
+        private void InitializeMediaPlayer()
+        {
+            _mediaElement = new System.Windows.Controls.MediaElement();
+            _mediaElement.LoadedBehavior = System.Windows.Controls.MediaState.Manual;
+            _mediaElement.UnloadedBehavior = System.Windows.Controls.MediaState.Manual;
+            _mediaElement.Volume = 0.5; // 50% 音量
+            
+            // 添加事件监听
+            _mediaElement.MediaOpened += MediaElement_MediaOpened;
+            _mediaElement.MediaEnded += MediaElement_MediaEnded;
+            _mediaElement.MediaFailed += MediaElement_MediaFailed;
+            
+            // 初始化播放进度计时器
+            _playbackTimer = new DispatcherTimer();
+            _playbackTimer.Interval = TimeSpan.FromMilliseconds(500);
+            _playbackTimer.Tick += PlaybackTimer_Tick;
+            
+            // 将 MediaElement 添加到可视化树中（虽然不可见，但需要这样做）
+            this.ContentGrid.Children.Add(_mediaElement);
         }
 
         /// <summary>
@@ -419,6 +454,7 @@ namespace AudioDecrypt
                     if (File.Exists(outputFile))
                     {
                         _decryptFiles[index].OutputFile = Path.GetFileName(outputFile);
+                        _decryptFiles[index].FullOutputPath = outputFile;
                     }
                     else
                     {
@@ -455,7 +491,9 @@ namespace AudioDecrypt
                 FileName = Path.GetFileName(filePath),
                 Status = "等待中",
                 FileType = fileType,
-                OutputFile = "待解密"
+                OutputFile = "待解密",
+                FullOutputPath = "",
+                CanPlay = false
             };
             
             // 添加到列表
@@ -757,17 +795,318 @@ namespace AudioDecrypt
             // 隐藏关于窗口
             aboutOverlay.Visibility = Visibility.Collapsed;
         }
+
+        #region 播放器事件处理
+
+        /// <summary>
+        /// 播放/暂停按钮点击
+        /// </summary>
+        private void btnPlayPause_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isPlaying)
+            {
+                Pause();
+            }
+            else
+            {
+                if (_currentTrackIndex >= 0 && _currentTrackIndex < _playableFiles.Count)
+                {
+                    Play(_playableFiles[_currentTrackIndex]);
+                }
+                else if (_playableFiles.Count > 0)
+                {
+                    // 如果没有当前播放歌曲，但有可播放的歌曲，播放第一首
+                    Play(_playableFiles[0]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 上一首按钮点击
+        /// </summary>
+        private void btnPrevious_Click(object sender, RoutedEventArgs e)
+        {
+            if (_playableFiles.Count == 0) return;
+            
+            int newIndex = _currentTrackIndex - 1;
+            if (newIndex < 0)
+            {
+                newIndex = _playableFiles.Count - 1;
+            }
+            Play(_playableFiles[newIndex]);
+        }
+
+        /// <summary>
+        /// 下一首按钮点击
+        /// </summary>
+        private void btnNext_Click(object sender, RoutedEventArgs e)
+        {
+            if (_playableFiles.Count == 0) return;
+            
+            int newIndex = _currentTrackIndex + 1;
+            if (newIndex >= _playableFiles.Count)
+            {
+                newIndex = 0;
+            }
+            Play(_playableFiles[newIndex]);
+        }
+
+        /// <summary>
+        /// 播放列表中的项目
+        /// </summary>
+        private void btnPlayItem_Click(object sender, RoutedEventArgs e)
+        {
+            Button btn = sender as Button;
+            if (btn != null && btn.DataContext is DecryptFileInfo fileInfo)
+            {
+                Play(fileInfo);
+            }
+        }
+
+        /// <summary>
+        /// 音量滑块值改变
+        /// </summary>
+        private void sliderVolume_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_mediaElement != null)
+            {
+                _mediaElement.Volume = sliderVolume.Value / 100.0;
+            }
+        }
+
+        /// <summary>
+        /// 进度条开始拖动
+        /// </summary>
+        private void sliderProgress_DragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
+        {
+            _isDraggingSlider = true;
+        }
+
+        /// <summary>
+        /// 进度条拖动结束
+        /// </summary>
+        private void sliderProgress_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            if (_mediaElement != null && _mediaElement.NaturalDuration.HasTimeSpan)
+            {
+                TimeSpan newPosition = TimeSpan.FromSeconds(sliderProgress.Value * _mediaElement.NaturalDuration.TimeSpan.TotalSeconds / 100);
+                _mediaElement.Position = newPosition;
+            }
+            _isDraggingSlider = false;
+        }
+
+        /// <summary>
+        /// 媒体打开事件
+        /// </summary>
+        private void MediaElement_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            if (_mediaElement.NaturalDuration.HasTimeSpan)
+            {
+                txtTotalTime.Text = FormatTime(_mediaElement.NaturalDuration.TimeSpan);
+            }
+        }
+
+        /// <summary>
+        /// 媒体播放结束事件
+        /// </summary>
+        private void MediaElement_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            // 自动播放下一首
+            btnNext_Click(sender, e);
+        }
+
+        /// <summary>
+        /// 媒体加载失败事件
+        /// </summary>
+        private void MediaElement_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            ShowMessage($"无法播放此文件: {e.ErrorException.Message}", "播放错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            Stop();
+        }
+
+        /// <summary>
+        /// 播放进度计时器事件
+        /// </summary>
+        private void PlaybackTimer_Tick(object sender, EventArgs e)
+        {
+            if (_mediaElement != null && _mediaElement.NaturalDuration.HasTimeSpan && !_isDraggingSlider)
+            {
+                TimeSpan current = _mediaElement.Position;
+                TimeSpan total = _mediaElement.NaturalDuration.TimeSpan;
+                
+                txtCurrentTime.Text = FormatTime(current);
+                
+                if (total.TotalSeconds > 0)
+                {
+                    double progress = (current.TotalSeconds / total.TotalSeconds) * 100;
+                    sliderProgress.Value = progress;
+                }
+            }
+        }
+
+        #endregion
+
+        #region 播放器方法
+
+        /// <summary>
+        /// 播放指定文件
+        /// </summary>
+        private void Play(DecryptFileInfo fileInfo)
+        {
+            if (!fileInfo.CanPlay || string.IsNullOrEmpty(fileInfo.FullOutputPath))
+            {
+                ShowMessage("此文件尚未解密或无法播放", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            
+            if (!File.Exists(fileInfo.FullOutputPath))
+            {
+                ShowMessage("输出文件不存在，可能已被删除", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            
+            // 更新播放列表
+            UpdatePlayableFiles();
+            
+            // 查找当前文件在播放列表中的索引
+            _currentTrackIndex = _playableFiles.FindIndex(f => f.FullOutputPath == fileInfo.FullOutputPath);
+            
+            // 开始播放
+            try
+            {
+                _mediaElement.Source = new Uri(fileInfo.FullOutputPath, UriKind.Absolute);
+                _mediaElement.Play();
+                _isPlaying = true;
+                btnPlayPause.Content = "⏸";
+                
+                // 更新当前歌曲显示
+                txtCurrentSong.Text = fileInfo.OutputFile;
+                
+                // 启动进度计时器
+                _playbackTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                ShowMessage($"播放失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 暂停播放
+        /// </summary>
+        private void Pause()
+        {
+            if (_mediaElement != null && _isPlaying)
+            {
+                _mediaElement.Pause();
+                _isPlaying = false;
+                btnPlayPause.Content = "▶";
+            }
+        }
+
+        /// <summary>
+        /// 停止播放
+        /// </summary>
+        private void Stop()
+        {
+            if (_mediaElement != null)
+            {
+                _mediaElement.Stop();
+                _playbackTimer.Stop();
+                _isPlaying = false;
+                btnPlayPause.Content = "▶";
+                txtCurrentSong.Text = "当前未播放任何歌曲";
+                sliderProgress.Value = 0;
+                txtCurrentTime.Text = "0:00";
+                txtTotalTime.Text = "0:00";
+            }
+        }
+
+        /// <summary>
+        /// 更新可播放文件列表
+        /// </summary>
+        private void UpdatePlayableFiles()
+        {
+            _playableFiles = _decryptFiles.Where(f => f.CanPlay).ToList();
+        }
+
+        /// <summary>
+        /// 格式化时间显示
+        /// </summary>
+        private string FormatTime(TimeSpan time)
+        {
+            return $"{(int)time.TotalMinutes}:{time.Seconds:D2}";
+        }
+
+        #endregion
     }
 
     /// <summary>
     /// 解密文件信息
     /// </summary>
-    public class DecryptFileInfo
+    public class DecryptFileInfo : System.ComponentModel.INotifyPropertyChanged
     {
-        public string FilePath { get; set; } = "";
-        public string FileName { get; set; } = "";
-        public string Status { get; set; } = "";
-        public string FileType { get; set; } = "";
-        public string OutputFile { get; set; } = "";
+        private string _filePath = "";
+        private string _fileName = "";
+        private string _status = "";
+        private string _fileType = "";
+        private string _outputFile = "";
+        private string _fullOutputPath = "";
+        private bool _canPlay = false;
+
+        public string FilePath
+        {
+            get { return _filePath; }
+            set { _filePath = value; OnPropertyChanged(nameof(FilePath)); }
+        }
+
+        public string FileName
+        {
+            get { return _fileName; }
+            set { _fileName = value; OnPropertyChanged(nameof(FileName)); }
+        }
+
+        public string Status
+        {
+            get { return _status; }
+            set
+            {
+                _status = value;
+                OnPropertyChanged(nameof(Status));
+                // 当状态为成功时，启用播放
+                CanPlay = value == "成功";
+            }
+        }
+
+        public string FileType
+        {
+            get { return _fileType; }
+            set { _fileType = value; OnPropertyChanged(nameof(FileType)); }
+        }
+
+        public string OutputFile
+        {
+            get { return _outputFile; }
+            set { _outputFile = value; OnPropertyChanged(nameof(OutputFile)); }
+        }
+
+        public string FullOutputPath
+        {
+            get { return _fullOutputPath; }
+            set { _fullOutputPath = value; OnPropertyChanged(nameof(FullOutputPath)); }
+        }
+
+        public bool CanPlay
+        {
+            get { return _canPlay; }
+            set { _canPlay = value; OnPropertyChanged(nameof(CanPlay)); }
+        }
+
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        protected virtual void OnPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));
+        }
     }
 } 

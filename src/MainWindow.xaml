@@ -480,26 +480,27 @@
                 
                 <!-- 状态栏 -->
                 <!-- 音乐播放器区域 -->
-        <Grid Grid.Row="5" Margin="0,0,0,10" Background="{StaticResource PrimaryColor}" CornerRadius="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            
-            <!-- 播放控制区 -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="15,10">
-                <Button x:Name="btnPrevious" Content="⏮" Width="40" Height="40" 
-                        Background="Transparent" Foreground="White" FontSize="18"
-                        BorderThickness="0" Click="btnPrevious_Click"/>
-                <Button x:Name="btnPlayPause" Content="▶" Width="50" Height="50" 
-                        Background="White" Foreground="{StaticResource PrimaryColor}" 
-                        FontSize="20" BorderThickness="0" Click="btnPlayPause_Click"
-                        Margin="10,0" CornerRadius="25"/>
-                <Button x:Name="btnNext" Content="⏭" Width="40" Height="40" 
-                        Background="Transparent" Foreground="White" FontSize="18"
-                        BorderThickness="0" Click="btnNext_Click"/>
-            </StackPanel>
+        <Border Grid.Row="5" Margin="0,0,0,10" Background="{StaticResource PrimaryColor}" CornerRadius="8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                
+                <!-- 播放控制区 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="15,10">
+                    <Button x:Name="btnPrevious" Content="⏮" Width="40" Height="40" 
+                            Background="Transparent" Foreground="White" FontSize="18"
+                            BorderThickness="0" Click="btnPrevious_Click"/>
+                    <Button x:Name="btnPlayPause" Content="▶" Width="50" Height="50" 
+                            Background="White" Foreground="{StaticResource PrimaryColor}" 
+                            FontSize="20" BorderThickness="0" Click="btnPlayPause_Click"
+                            Margin="10,0"/>
+                    <Button x:Name="btnNext" Content="⏭" Width="40" Height="40" 
+                            Background="Transparent" Foreground="White" FontSize="18"
+                            BorderThickness="0" Click="btnNext_Click"/>
+                </StackPanel>
             
             <!-- 进度条区域 -->
             <Grid Grid.Column="1" Margin="0,10">
@@ -539,7 +540,8 @@
                         Minimum="0" Maximum="100" Value="50" Margin="5,0"
                         ValueChanged="sliderVolume_ValueChanged"/>
             </StackPanel>
-        </Grid>
+            </Grid>
+        </Border>
 
         <!-- 状态条 -->
         <Grid Grid.Row="6" Margin="0,0,0,5">
